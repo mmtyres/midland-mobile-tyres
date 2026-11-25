@@ -19,7 +19,7 @@ PHONE_DISPLAY = "07376 023691"
 PHONE_INTL = "+447376023691"          # used for tel: links
 WHATSAPP = "447376023691"             # no + or spaces
 # Your live web address, no slash at the end. Change when you get a domain.
-BASE_URL = "https://YOUR-USERNAME.github.io/midland-mobile-tyres"
+BASE_URL = "https://midlandmobiletyres.org"
 # Swap for the Google Business Profile "read reviews" link when you have it.
 GOOGLE_REVIEWS_URL = "https://www.google.com/search?q=Midland+Mobile+Tyres+reviews"
 # ==================================================================
