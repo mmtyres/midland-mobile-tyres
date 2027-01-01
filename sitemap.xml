@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://midlandmobiletyres.org/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://midlandmobiletyres.org/services/mobile-tyre-replacement.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://midlandmobiletyres.org/services/puncture-repair.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://midlandmobiletyres.org/services/locking-wheel-nut-removal.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://midlandmobiletyres.org/services/battery-assistance.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://midlandmobiletyres.org/services/emergency-roadside-tyres.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://midlandmobiletyres.org/areas/telford.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://midlandmobiletyres.org/areas/shrewsbury.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://midlandmobiletyres.org/areas/wellington.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>

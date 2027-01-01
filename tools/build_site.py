@@ -11,7 +11,13 @@ every page (phone number, web address, towns) in one go:
     3. Upload the changed files to GitHub.
 """
 import json
+import sys
+from html import escape
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from content import (REVIEWS, REVIEW_COUNT, REVIEW_RATING, REVIEWS_CHECKED,
+                     SERVICE_PAGES)  # tools/content.py
 
 # ============================ SETTINGS ============================
 BUSINESS = "Midland Mobile Tyres"
@@ -20,8 +26,11 @@ PHONE_INTL = "+447376023691"          # used for tel: links
 WHATSAPP = "447376023691"             # no + or spaces
 # Your live web address, no slash at the end. Change when you get a domain.
 BASE_URL = "https://midlandmobiletyres.org"
-# Swap for the Google Business Profile "read reviews" link when you have it.
-GOOGLE_REVIEWS_URL = "https://www.google.com/search?q=Midland+Mobile+Tyres+reviews"
+# The business's own ID on Google. The review links are built from it.
+GOOGLE_PLACE_ID = "ChIJFfgSW7rptQURSZBO2pBrAM4"
+GOOGLE_REVIEWS_URL = f"https://search.google.com/local/reviews?placeid={GOOGLE_PLACE_ID}"
+GOOGLE_WRITE_REVIEW_URL = f"https://search.google.com/local/writereview?placeid={GOOGLE_PLACE_ID}"
+GOOGLE_MAP_URL = f"https://www.google.com/maps/search/?api=1&query=Midland+Mobile+Tyres&query_place_id={GOOGLE_PLACE_ID}"
 # ==================================================================
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -147,6 +156,8 @@ HOME_FAQ = [
     ("Can I message you instead of calling?", f"Yes. Message us on WhatsApp at {PHONE_DISPLAY}. Sending your location and a photo of the tyre sidewall helps us quote quickly."),
 ]
 
+SERVICE_SLUG = {p["service"]: p["slug"] for p in SERVICE_PAGES}
+
 # --------------------------- page parts ---------------------------
 def head(title, desc, path, root, extra_ld):
     canonical = f"{BASE_URL}/{path}"
@@ -233,6 +244,8 @@ def cta_band():
 def footer(root):
     area_items = "\n".join(f'<li><a href="{root}areas/{a["slug"]}.html">Mobile tyres {a["name"]}</a></li>' for a in AREAS)
     home = f"{root}index.html"
+    service_items = "\n".join(
+        f'          <li><a href="{root}services/{SERVICE_SLUG[t]}.html">{t.capitalize()}</a></li>' for _, t, _d in SERVICES)
     return f"""<footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
@@ -246,11 +259,7 @@ def footer(root):
       <div>
         <h3>Services</h3>
         <ul>
-          <li><a href="{home}#services">Tyre changes</a></li>
-          <li><a href="{home}#services">Puncture repairs</a></li>
-          <li><a href="{home}#services">Battery assistance</a></li>
-          <li><a href="{home}#services">Locking wheel nut removal</a></li>
-          <li><a href="{home}#services">Roadside assistance</a></li>
+{service_items}
         </ul>
       </div>
       <div>
@@ -300,11 +309,12 @@ def business_ld():
         "name": BUSINESS,
         "description": "24/7 mobile tyre fitting, puncture repairs, battery assistance, locking wheel nut removal and roadside assistance across the Midlands and Shropshire.",
         "url": f"{BASE_URL}/",
+        "hasMap": GOOGLE_MAP_URL,
         "telephone": PHONE_INTL,
         "image": f"{BASE_URL}/images/flyer.jpg",
         "logo": f"{BASE_URL}/favicon.svg",
         "priceRange": "££",
-        "address": {"@type": "PostalAddress", "addressRegion": "Shropshire", "addressCountry": "GB"},
+        "address": {"@type": "PostalAddress", "addressLocality": "Telford", "addressRegion": "Shropshire", "addressCountry": "GB"},
         "areaServed": [{"@type": "City", "name": a["name"]} for a in AREAS]
         + [{"@type": "AdministrativeArea", "name": "Shropshire"}, {"@type": "AdministrativeArea", "name": "West Midlands"}],
         "openingHoursSpecification": [{
@@ -312,15 +322,16 @@ def business_ld():
             "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
             "opens": "00:00", "closes": "23:59"}],
         "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Mobile tyre services", "itemListElement": [
-            {"@type": "Offer", "itemOffered": {"@type": "Service", "name": s[1]}} for s in SERVICES]},
+            {"@type": "Offer", "itemOffered": {"@type": "Service", "name": s[1], "url": f"{BASE_URL}/services/{SERVICE_SLUG[s[1]]}.html"}} for s in SERVICES]},
     }
 
 
-def service_cards():
+def service_cards(root=""):
     return "\n".join(f"""<article class="card">
         <div class="icon-circle">{I[icon]}</div>
         <h3>{title}</h3>
         <p>{text}</p>
+        <a class="card-link" href="{root}services/{SERVICE_SLUG[title]}.html">More about {title.lower()}</a>
       </article>""" for icon, title, text in SERVICES)
 
 
@@ -328,6 +339,46 @@ def area_links(root, exclude=None):
     return "\n".join(
         f'<li><a href="{root}areas/{a["slug"]}.html">{I["pin"]} {a["name"]}</a></li>'
         for a in AREAS if a["slug"] != exclude)
+
+
+STARS = '<span class="stars" role="img" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>'
+
+
+def review_card(review, tag="li"):
+    name, date, text = review
+    return f"""<{tag} class="review">
+          {STARS}
+          <blockquote>{escape(text, quote=False)}</blockquote>
+          <p class="review-by"><strong>{escape(name)}</strong> Google review, {date}</p>
+        </{tag}>"""
+
+
+def reviews_section():
+    cards = "\n        ".join(review_card(x) for x in REVIEWS)
+    return f"""<section class="section" id="reviews" aria-labelledby="reviews-title">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Reviews</span>
+      <h2 id="reviews-title">What Our <span class="hl">Customers Say</span></h2>
+      <p>Rated {REVIEW_RATING} out of 5 from {REVIEW_COUNT} Google reviews ({REVIEWS_CHECKED}).</p>
+    </div>
+    <div class="review-slider">
+      <ul class="review-track" tabindex="0" aria-label="Customer reviews, scroll sideways for more">
+        {cards}
+      </ul>
+      <div class="review-controls" hidden>
+        <button type="button" data-review="prev" aria-label="Previous review">&#8592;</button>
+        <button type="button" data-review="pause">Pause</button>
+        <button type="button" data-review="next" aria-label="Next review">&#8594;</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-yellow" href="{GOOGLE_REVIEWS_URL}" rel="noopener" target="_blank">Read all on Google</a>
+      <a class="btn btn-outline" href="{GOOGLE_WRITE_REVIEW_URL}" rel="noopener" target="_blank">Leave us a review</a>
+    </div>
+  </div>
+</section>
+"""
 
 
 # ------------------------------ pages -----------------------------
@@ -427,19 +478,7 @@ def build_home():
   </div>
 </section>
 
-<section class="section" aria-labelledby="reviews-title">
-  <div class="container">
-    <div class="reviews-box">
-      <div>
-        <div class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
-        <h2 id="reviews-title">Read Our <span class="hl">Reviews</span></h2>
-        <p>See what our customers say about Midland Mobile Tyres on Google.</p>
-      </div>
-      <a class="btn btn-yellow" href="{GOOGLE_REVIEWS_URL}" rel="noopener" target="_blank">Read reviews on Google</a>
-    </div>
-  </div>
-</section>
-
+{reviews_section()}
 <section class="section section-alt" id="faq" aria-labelledby="faq-title">
   <div class="container">
     <div class="section-head">
@@ -477,7 +516,7 @@ def build_area(a):
     html = head(title, desc, path, "../", [service_ld, crumbs, faq_ld(faq)])
     html += header("../", "areas")
     intro = "\n".join(f"<p>{p}</p>" for p in a["intro"])
-    services_list = "\n".join(f"<li>{I['check']}<div><strong>{t}</strong>{d}</div></li>" for _, t, d in SERVICES)
+    services_list = "\n".join(f"<li>{I['check']}<div><strong><a href='../services/{SERVICE_SLUG[t]}.html'>{t}</a></strong>{d}</div></li>" for _, t, d in SERVICES)
     html += f"""<main id="main">
 <section class="page-hero">
   <div class="container">
@@ -532,6 +571,90 @@ def build_area(a):
     (ROOT / path).write_text(html, encoding="utf-8")
 
 
+def build_service(p):
+    name = p["name"]
+    path = f"services/{p['slug']}.html"
+    page_url = f"{BASE_URL}/{path}"
+    title = escape(p["title"])
+    desc = escape(f"{p['desc']} Call {PHONE_DISPLAY}.")
+    service_ld = {
+        "@context": "https://schema.org", "@type": "Service", "name": name, "serviceType": name,
+        "description": p["desc"], "url": page_url,
+        "provider": {"@id": f"{BASE_URL}/#business", "@type": "AutoRepair", "name": BUSINESS, "telephone": PHONE_INTL},
+        "areaServed": [{"@type": "City", "name": a["name"]} for a in AREAS],
+    }
+    crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{BASE_URL}/"},
+        {"@type": "ListItem", "position": 2, "name": name, "item": page_url}]}
+    html = head(title, desc, path, "../", [service_ld, crumbs, faq_ld(p["faq"])])
+    html += header("../", "services")
+    sections = "\n".join(
+        f"<h2>{h}</h2>\n" + "\n".join(f"<p>{x}</p>" for x in paras) for h, paras in p["sections"])
+    points = "\n".join(f"<li>{I['check']}<div><strong>{t}</strong>{d}</div></li>" for t, d in p["points"])
+    quote = review_card(REVIEWS[p["review"]], "div") if p["review"] is not None else ""
+    others = "\n".join(
+        f'<li><a href="{o["slug"]}.html">{o["name"]}</a></li>' for o in SERVICE_PAGES if o is not p)
+    html += f"""<main id="main">
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="../index.html">Home</a></li><li aria-current="page">{name}</li></ol></nav>
+    <div class="badge-247"><span class="circle">24/7</span> Telford, Shropshire &amp; the Midlands</div>
+    <h1>{name} <span class="hl">Telford &amp; Shropshire</span></h1>
+    <p class="lead">{p["lead"]}</p>
+    <div class="btn-row">
+      <a class="btn btn-yellow" href="{TEL}">{I["phone"]} Call {PHONE_DISPLAY}</a>
+      <a class="btn btn-outline" href="{WA}" rel="noopener" target="_blank">{I["chat"]} WhatsApp us</a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container why-grid service-grid">
+    <div class="prose">
+      {sections}
+      <ul class="ticks">
+        {points}
+      </ul>
+    </div>
+    <div class="service-side">
+      <div class="flyer-frame"><img src="../images/tyre-change.jpg" width="1200" height="669" loading="lazy" alt="Mobile tyre fitter working on a car wheel on a driveway"></div>
+      {quote}
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="faq-title">
+  <div class="container">
+    <div class="section-head"><span class="kicker">FAQ</span><h2 id="faq-title">Common <span class="hl">Questions</span></h2></div>
+    <div class="faq">
+      {faq_html(p["faq"])}
+    </div>
+  </div>
+</section>
+
+<section class="section section-yellow" aria-labelledby="where">
+  <div class="container">
+    <div class="section-head"><h2 id="where">Where We Cover</h2><p>We come to you in these towns, the villages around them and the wider Midlands.</p></div>
+    <ul class="area-links">
+      {area_links("../")}
+    </ul>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="other-services">
+  <div class="container">
+    <div class="section-head"><h2 id="other-services">Our Other <span class="hl">Services</span></h2></div>
+    <ul class="service-links">
+      {others}
+    </ul>
+  </div>
+</section>
+</main>
+"""
+    html += cta_band() + footer("../")
+    (ROOT / path).write_text(html, encoding="utf-8")
+
+
 def build_404():
     from urllib.parse import urlparse
     r = (urlparse(BASE_URL).path.rstrip("/") + "/")  # e.g. /midland-mobile-tyres/ or /
@@ -550,7 +673,7 @@ def build_404():
 
 
 def build_seo_files():
-    urls = [""] + [f"areas/{a['slug']}.html" for a in AREAS]
+    urls = [""] + [f"services/{p['slug']}.html" for p in SERVICE_PAGES] + [f"areas/{a['slug']}.html" for a in AREAS]
     items = "\n".join(
         f"  <url><loc>{BASE_URL}/{u}</loc><changefreq>monthly</changefreq><priority>{'1.0' if not u else '0.8'}</priority></url>"
         for u in urls)
@@ -568,6 +691,9 @@ if __name__ == "__main__":
     build_home()
     for area in AREAS:
         build_area(area)
+    (ROOT / "services").mkdir(exist_ok=True)
+    for page in SERVICE_PAGES:
+        build_service(page)
     build_404()
     build_seo_files()
-    print("Built index.html, 404.html,", len(AREAS), "area pages, sitemap.xml, robots.txt, favicon.svg")
+    print("Built index.html, 404.html,", len(AREAS), "area pages,", len(SERVICE_PAGES), "service pages, sitemap.xml, robots.txt, favicon.svg")
